@@ -10,8 +10,8 @@
   const STORAGE_KEY_PRESETS = "costume_gacha_presets_v1";
 
   const ARRANGE_HINTS = {
-    royal: "タグ相性の高い候補を優先。定型の核を守った統一感のある結果が出やすいです。",
-    arrange: "定型を活かしつつ、1〜2項目だけあえて別タグを混ぜて面白い発想を狙います。",
+    royal: "タグ相性の高い候補を優先。統一感のある結果が出やすいです。",
+    arrange: "基本を活かしつつ、1〜2項目を「⚡ ズラし枠」として別タグに外し、面白い発想を狙います。",
     chaos: "相性ルールを無視した完全ランダム！意外な組み合わせやネタ枠に。",
   };
 
@@ -108,11 +108,18 @@
   const elNegativeOutput = document.getElementById("negativeOutput");
   const elBtnCopyNegative = document.getElementById("btnCopyNegative");
   const elBtnCopyPrompt = document.getElementById("btnCopyPrompt");
+  const elBtnSaveFav = document.getElementById("btnSaveFav");
   const elBtnRollAll = document.getElementById("btnRollAll");
   const elBtnRegenPrompt = document.getElementById("btnRegenPrompt");
   const elSavedModal = document.getElementById("savedModal");
   const elSavedList = document.getElementById("savedList");
   const elSavedCountBadge = document.getElementById("savedCountBadge");
+  const elConfirmModal = document.getElementById("confirmModal");
+  const elConfirmTitle = document.getElementById("confirmModalTitle");
+  const elConfirmMessage = document.getElementById("confirmMessage");
+  const elBtnConfirmOk = document.getElementById("btnConfirmOk");
+  const elBtnConfirmCancel = document.getElementById("btnConfirmCancel");
+  const elBtnConfirmClose = document.getElementById("btnConfirmClose");
   const elPresetCard = document.getElementById("presetCard");
   const elPresetCurrentLabel = document.getElementById("presetCurrentLabel");
   const elPresetDirtyBadge = document.getElementById("presetDirtyBadge");
@@ -242,13 +249,13 @@
     return sel;
   }
 
-  function buildSlotCard({ key, title, list, wide = false, extraRender = null }) {
+  function buildSlotCard({ key, title, list, wide = false, extraRender = null, className = "slot-card" }) {
     const card = document.createElement("div");
     const isOmit = Boolean(omitted[key]);
     const isLocked = Boolean(locks[key]) && !isOmit;
     const isTwist = Array.isArray(state._twistSlots) && state._twistSlots.includes(key);
     card.className =
-      "slot-card" +
+      className +
       (wide ? " wide" : "") +
       (isLocked ? " locked" : "") +
       (isOmit ? " omitted" : "");
@@ -343,46 +350,114 @@
       })
     );
 
+    // 統合「衣装モード」カード（定型ベース / パーツ構成4項目を1枚に集約）
+    const modeCard = document.createElement("div");
+    modeCard.className = "slot-card wide outfit-mode-card";
+
+    const modeHeader = document.createElement("div");
+    modeHeader.className = "outfit-mode-header";
+
+    const modeLabel = document.createElement("span");
+    modeLabel.className = "control-label outfit-mode-label";
+    modeLabel.textContent = "衣装モード";
+
+    const modeSeg = document.createElement("div");
+    modeSeg.className = "segmented small";
+    modeSeg.setAttribute("role", "group");
+    modeSeg.setAttribute("aria-label", "衣装モード");
+
+    [
+      { id: "archetype", label: "定型ベース" },
+      { id: "parts", label: "パーツ構成" },
+    ].forEach((opt) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "seg-btn" + (state.mode === opt.id ? " active" : "");
+      btn.dataset.mode = opt.id;
+      btn.textContent = opt.label;
+      btn.addEventListener("click", () => {
+        if (state.mode === opt.id) return;
+        state.mode = opt.id;
+        invalidateContactSheet();
+        promptManuallyEdited = false;
+        renderAll(false);
+      });
+      modeSeg.appendChild(btn);
+    });
+
+    modeHeader.appendChild(modeLabel);
+    modeHeader.appendChild(modeSeg);
+    modeCard.appendChild(modeHeader);
+
+    const animTargetSubs = [];
     if (state.mode === "archetype") {
       const arch = ENGINE.findById(DATA.archetypes, state.archetype);
-      cards.push(
-        buildSlotCard({
-          key: "archetype",
-          title: "ベース衣装（定型）",
-          list: DATA.archetypes,
-          wide: true,
-          extraRender: (card) => {
-            const note = document.createElement("p");
-            note.className = "core-note";
-            note.textContent = `守る核：${arch.coreNote}`;
-            card.appendChild(note);
+      const archSub = buildSlotCard({
+        key: "archetype",
+        title: "ベース衣装（定型）",
+        list: DATA.archetypes,
+        className: "outfit-subcard",
+        extraRender: (card) => {
+          const note = document.createElement("p");
+          note.className = "core-note";
+          note.textContent = `守る核：${arch.coreNote}`;
+          card.appendChild(note);
 
-            const vRow = document.createElement("div");
-            vRow.className = "variant-row";
-            const vLabel = document.createElement("span");
-            vLabel.className = "variant-label";
-            vLabel.textContent = "差分：";
-            const vOptions = arch.variants.map((v, idx) => ({ id: String(idx), label: v.label }));
-            const vSel = buildSelect(vOptions, String(state.archetypeVariant), (val) => {
-              state.archetypeVariant = Number(val);
-              setLocked("archetypeVariant", true);
-              promptManuallyEdited = false;
-              renderAll(false);
-            });
-            vRow.appendChild(vLabel);
-            vRow.appendChild(vSel);
-            vRow.appendChild(createOmitButton("archetypeVariant"));
-            vRow.appendChild(createLockButton("archetypeVariant"));
-            card.appendChild(vRow);
-          },
-        })
-      );
+          const vRow = document.createElement("div");
+          vRow.className = "variant-row";
+          const vLabel = document.createElement("span");
+          vLabel.className = "variant-label";
+          vLabel.textContent = "差分：";
+          const vOptions = arch.variants.map((v, idx) => ({ id: String(idx), label: v.label }));
+          const vSel = buildSelect(vOptions, String(state.archetypeVariant), (val) => {
+            state.archetypeVariant = Number(val);
+            setLocked("archetypeVariant", true);
+            promptManuallyEdited = false;
+            renderAll(false);
+          });
+          vRow.appendChild(vLabel);
+          vRow.appendChild(vSel);
+          vRow.appendChild(createOmitButton("archetypeVariant"));
+          vRow.appendChild(createLockButton("archetypeVariant"));
+          card.appendChild(vRow);
+        },
+      });
+      modeCard.appendChild(archSub);
+      animTargetSubs.push(archSub);
     } else {
-      cards.push(buildSlotCard({ key: "top", title: "トップス", list: DATA.tops }));
-      cards.push(buildSlotCard({ key: "bottom", title: "ボトムス", list: DATA.bottoms }));
-      cards.push(buildSlotCard({ key: "outer", title: "アウター", list: DATA.outers }));
-      cards.push(buildSlotCard({ key: "footwear", title: "靴・履物", list: DATA.footwear }));
+      const partsGrid = document.createElement("div");
+      partsGrid.className = "parts-grid";
+      const partDefs = [
+        { key: "top", title: "トップス", list: DATA.tops },
+        { key: "bottom", title: "ボトムス", list: DATA.bottoms },
+        { key: "outer", title: "アウター", list: DATA.outers },
+        { key: "footwear", title: "靴・履物", list: DATA.footwear },
+      ];
+      for (const def of partDefs) {
+        const sub = buildSlotCard({
+          key: def.key,
+          title: def.title,
+          list: def.list,
+          className: "outfit-subcard",
+        });
+        partsGrid.appendChild(sub);
+        animTargetSubs.push(sub);
+      }
+      modeCard.appendChild(partsGrid);
     }
+
+    for (const sub of animTargetSubs) {
+      const slotKey = sub.dataset.slot;
+      if (
+        shouldAnimate(animate, slotKey) &&
+        !omitted[slotKey] &&
+        (Array.isArray(animate) || !sub.classList.contains("locked"))
+      ) {
+        sub.classList.add("pop-in");
+      }
+    }
+
+    cards.push(modeCard);
 
     cards.push(buildSlotCard({ key: "material", title: "メイン素材・質感", list: DATA.materials }));
     cards.push(buildSlotCard({ key: "decoration", title: "装飾・ディテール", list: DATA.decorations }));
@@ -783,8 +858,32 @@
     elPresetSelect.value = activePresetName;
   }
 
+  function findMatchingTopHistory() {
+    const curSig = serializeConfigForDiff();
+    const top = history[0];
+    if (!top) return null;
+    const topClean = structuredClone(top.state);
+    delete topClean._twistSlots;
+    const topSig = JSON.stringify({
+      state: topClean,
+      locks: top.locks || {},
+      omitted: top.omitted || {},
+    });
+    return topSig === curSig ? top : null;
+  }
+
+  function updateFavButtonState() {
+    if (!elBtnSaveFav) return;
+    const matched = findMatchingTopHistory();
+    const isFav = Boolean(matched && matched.favorite);
+    elBtnSaveFav.classList.toggle("fav-active", isFav);
+    elBtnSaveFav.textContent = isFav ? "★ お気に入り済み" : "☆ お気に入り";
+    elBtnSaveFav.title = isFav ? "クリックでお気に入り解除" : "お気に入りに保存";
+  }
+
   function updateSavedCount() {
     elSavedCountBadge.textContent = String(history.length);
+    updateFavButtonState();
   }
 
   function renderAll(animate = false) {
@@ -903,7 +1002,7 @@
     const txtName = `${base}.txt`;
     const jsonContent = JSON.stringify(
       {
-        version: "0.6.2",
+        version: "0.7.4",
         exportedAt: new Date().toISOString(),
         presetName: item.presetName || "",
         title: item.title,
@@ -1030,9 +1129,11 @@
 
     // ロック・省略されていない対象スロットを上から順番に収集
     const targets = [];
-    elConcreteGrid.querySelectorAll(".slot-card:not(.locked):not(.omitted)").forEach((el) => {
-      targets.push({ el, key: el.dataset.slot });
-    });
+    elConcreteGrid
+      .querySelectorAll(".slot-card:not(.outfit-mode-card):not(.locked):not(.omitted), .outfit-subcard:not(.locked):not(.omitted)")
+      .forEach((el) => {
+        targets.push({ el, key: el.dataset.slot });
+      });
     const colorKeys = ["baseColor", "colorFamily", "colorHarmony", "colorTone"];
     elPaletteCard.querySelectorAll(".color-item").forEach((el, idx) => {
       if (!el.classList.contains("locked") && !el.classList.contains("omitted")) {
@@ -1245,15 +1346,6 @@
   // イベント紐付け
   elBtnRollAll.addEventListener("click", rollAll);
 
-  document.querySelectorAll("[data-mode]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.mode = btn.dataset.mode;
-      invalidateContactSheet();
-      promptManuallyEdited = false;
-      renderAll(false);
-    });
-  });
-
   document.querySelectorAll("[data-arrange]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.arrangeLevel = btn.dataset.arrange;
@@ -1350,19 +1442,19 @@
     }
   });
 
-  document.getElementById("btnSaveFav").addEventListener("click", () => {
-    const curSig = serializeConfigForDiff();
-    const top = history[0];
-    if (top) {
-      const topClean = structuredClone(top.state);
-      delete topClean._twistSlots;
-      if (JSON.stringify({ state: topClean, locks: top.locks || {}, omitted: top.omitted || {} }) === curSig) {
-        top.favorite = true;
-        saveStorage(STORAGE_KEY_HIST, history);
-        updateSavedCount();
-        showToast("★ 最新の履歴をお気に入りにしました！");
-        return;
-      }
+  elBtnSaveFav.addEventListener("click", () => {
+    const matched = findMatchingTopHistory();
+    if (matched) {
+      matched.favorite = !matched.favorite;
+      pruneHistory();
+      saveStorage(STORAGE_KEY_HIST, history);
+      updateSavedCount();
+      showToast(
+        matched.favorite
+          ? "★ 最新の履歴をお気に入りにしました！"
+          : "☆ お気に入りを解除しました"
+      );
+      return;
     }
     pushHistory({ favorite: true });
     showToast("★ お気に入りとして履歴に保存しました！");
@@ -1409,8 +1501,49 @@
     showToast(`プリセット「${nextName}」を読み込みました`);
   });
 
+  // カスタム確認モーダル（confirm()の代替）
+  let confirmResolver = null;
+
+  function closeConfirmModal(result) {
+    if (!elConfirmModal) return;
+    elConfirmModal.classList.add("hidden");
+    const resolve = confirmResolver;
+    confirmResolver = null;
+    if (resolve) resolve(Boolean(result));
+  }
+
+  function showConfirm({ title = "確認", message = "", okLabel = "OK", danger = false }) {
+    if (!elConfirmModal) return Promise.resolve(false);
+    if (confirmResolver) closeConfirmModal(false);
+    elConfirmTitle.textContent = title;
+    elConfirmMessage.textContent = message;
+    elBtnConfirmOk.textContent = okLabel;
+    elBtnConfirmOk.classList.toggle("danger", Boolean(danger));
+    elConfirmModal.classList.remove("hidden");
+    elBtnConfirmCancel.focus();
+    return new Promise((resolve) => {
+      confirmResolver = resolve;
+    });
+  }
+
+  if (elConfirmModal) {
+    elBtnConfirmOk.addEventListener("click", () => closeConfirmModal(true));
+    elBtnConfirmCancel.addEventListener("click", () => closeConfirmModal(false));
+    elBtnConfirmClose.addEventListener("click", () => closeConfirmModal(false));
+    elConfirmModal.addEventListener("click", (e) => {
+      if (e.target === elConfirmModal) closeConfirmModal(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (elConfirmModal.classList.contains("hidden")) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeConfirmModal(false);
+      }
+    });
+  }
+
   // 新規保存（内部IDなし・名前ベース）
-  elBtnSaveNewPreset.addEventListener("click", () => {
+  elBtnSaveNewPreset.addEventListener("click", async () => {
     const name = elPresetNewNameInput.value.trim();
     if (!name) {
       showToast("プリセット名を入力してください");
@@ -1419,7 +1552,13 @@
     }
     const existsIdx = presets.findIndex((p) => p.title === name);
     if (existsIdx >= 0) {
-      if (!confirm(`「${name}」はすでに存在します。上書きしますか？`)) return;
+      const ok = await showConfirm({
+        title: "上書き確認",
+        message: `「${name}」はすでに存在します。上書きしますか？`,
+        okLabel: "上書きする",
+        danger: false,
+      });
+      if (!ok) return;
       presets[existsIdx] = snapshotState(name, { presetName: name });
     } else {
       presets.unshift(snapshotState(name, { presetName: name }));
@@ -1453,10 +1592,16 @@
   });
 
   // プリセット削除
-  elBtnDeletePreset.addEventListener("click", () => {
+  elBtnDeletePreset.addEventListener("click", async () => {
     if (!activePresetName) return;
     const target = activePresetName;
-    if (!confirm(`プリセット「${target}」を削除しますか？（履歴側の名前ラベルは残ります）`)) return;
+    const ok = await showConfirm({
+      title: "プリセットの削除",
+      message: `プリセット「${target}」を削除しますか？（履歴側の名前ラベルは残ります）`,
+      okLabel: "削除する",
+      danger: true,
+    });
+    if (!ok) return;
     presets = presets.filter((p) => p.title !== target);
     saveStorage(STORAGE_KEY_PRESETS, presets);
     activePresetName = "";
@@ -1510,6 +1655,7 @@
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON") return;
       if (!elSavedModal.classList.contains("hidden")) return;
+      if (elConfirmModal && !elConfirmModal.classList.contains("hidden")) return;
       e.preventDefault();
       rollAll();
     }

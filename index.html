@@ -41,7 +41,7 @@
       <div>
         <div class="title-row">
           <h1>キャラ衣装ガチャ</h1>
-          <span class="version-badge">v0.6.2</span>
+          <span class="version-badge">v0.7.4</span>
         </div>
         <p class="subtitle">ロックした項目を残して抽選 → 生成AIへそのままコピペ</p>
       </div>
@@ -110,24 +110,15 @@
       <!-- ガチャ操作バー -->
       <div class="control-panel">
         <div class="control-row">
-          <div class="control-group">
-            <span class="control-label">衣装モード</span>
-            <div class="segmented" role="group" aria-label="衣装モード">
-              <button type="button" class="seg-btn active" data-mode="archetype">
-                定型ベース
-              </button>
-              <button type="button" class="seg-btn" data-mode="parts">
-                パーツ構成
-              </button>
-            </div>
-          </div>
-
-          <div class="control-group">
+          <div class="control-group control-group-full">
             <span class="control-label">アレンジ度</span>
-            <div class="segmented arrange-seg" role="group" aria-label="アレンジ度">
-              <button type="button" class="seg-btn" data-arrange="royal">王道</button>
-              <button type="button" class="seg-btn active" data-arrange="arrange">アレンジ</button>
-              <button type="button" class="seg-btn" data-arrange="chaos">カオス</button>
+            <div class="arrange-inline-row">
+              <div class="segmented arrange-seg" role="group" aria-label="アレンジ度">
+                <button type="button" class="seg-btn" data-arrange="royal">王道</button>
+                <button type="button" class="seg-btn active" data-arrange="arrange">アレンジ</button>
+                <button type="button" class="seg-btn" data-arrange="chaos">カオス</button>
+              </div>
+              <p id="arrangeHint" class="arrange-hint"></p>
             </div>
           </div>
         </div>
@@ -138,7 +129,6 @@
             <span class="gacha-text">ガチャを回す！</span>
             <span class="gacha-sparkle" aria-hidden="true">✦</span>
           </button>
-          <p id="arrangeHint" class="arrange-hint"></p>
           <button id="btnUnlockAll" class="btn-chip btn-unlock-inline" type="button" title="すべてのロックを解除">
             🔓 全ロック解除
           </button>
@@ -268,6 +258,23 @@
         <span class="history-toolbar-note">非お気に入りの履歴は最新20件まで保存されます。★を付けると上限から外れて残ります。</span>
       </div>
       <div id="savedList" class="saved-list"></div>
+    </div>
+  </div>
+
+  <!-- 確認モーダル -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-sheet confirm-sheet">
+      <div class="modal-header">
+        <h2 id="confirmModalTitle">確認</h2>
+        <button id="btnConfirmClose" class="icon-close" type="button" aria-label="閉じる">✕</button>
+      </div>
+      <div class="confirm-body">
+        <p id="confirmMessage" class="confirm-message"></p>
+        <div class="confirm-actions">
+          <button id="btnConfirmCancel" class="btn-chip" type="button">キャンセル</button>
+          <button id="btnConfirmOk" class="btn-chip btn-confirm-ok" type="button">OK</button>
+        </div>
+      </div>
     </div>
   </div>
 
