@@ -41,7 +41,8 @@
       <div>
         <div class="title-row">
           <h1>キャラ衣装ガチャ</h1>
-          <span class="version-badge">v0.7.4</span>
+          <span class="version-badge">v0.8.1</span>
+          <button id="btnOpenChangelog" class="btn-changelog" type="button" title="変更履歴を表示">変更履歴</button>
         </div>
         <p class="subtitle">ロックした項目を残して抽選 → 生成AIへそのままコピペ</p>
       </div>
@@ -275,6 +276,17 @@
           <button id="btnConfirmOk" class="btn-chip btn-confirm-ok" type="button">OK</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- 変更履歴モーダル -->
+  <div id="changelogModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="changelogModalTitle">
+    <div class="modal-sheet changelog-sheet">
+      <div class="modal-header">
+        <h2 id="changelogModalTitle">変更履歴</h2>
+        <button id="btnCloseChangelog" class="icon-close" type="button" aria-label="閉じる">✕</button>
+      </div>
+      <div id="changelogList" class="changelog-list"></div>
     </div>
   </div>
 

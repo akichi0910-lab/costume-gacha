@@ -22,6 +22,72 @@
     contact_sheet: "ロック項目を共通条件として固定し、未ロック項目を内部で6回ガチャ抽選して3×2の衣装案一覧シートにします。",
   };
 
+  const CHANGELOG = [
+    {
+      version: "v0.8.1",
+      date: "2027-01-01",
+      items: [
+        "トグルボタンの表示名を「おまかせ」から「ガチャ」に変更し、3状態で幅を固定しました。",
+        "「なし」モード時の説明文を短縮し、改行されにくくしました。",
+        "バージョン番号の隣に「変更履歴」ボタンを追加しました。",
+      ],
+    },
+    {
+      version: "v0.8.0",
+      date: "2027-01-01",
+      items: [
+        "アイテム系の右上ボタンを3状態トグル（ガチャ / AI任せ / なし）に変更しました。",
+        "アウター・ヘッドウェア・小物のプルダウンから「なし」を分離し、ガチャ抽選で「なし」が出ないようにしました。",
+        "「AI任せ」は衣装に合うものを生成するようプロンプトへ明示し、「なし」は生成しない指定＋画像生成AIではネガティブプロンプトへ追加します。",
+        "過去データ（履歴・プリセット・JSON）の「なし」指定を自動で新形式へ変換する互換処理を追加しました。",
+      ],
+    },
+    {
+      version: "v0.7.4",
+      date: "2026-12-29",
+      items: [
+        "プリセットの上書き・削除確認をカスタム確認モーダルに統一しました。",
+      ],
+    },
+    {
+      version: "v0.7.3",
+      date: "2026-12-29",
+      items: [
+        "右下の「お気に入り」ボタンを最新履歴の状態と連動させ、解除トグルに対応しました。",
+        "アレンジ度の説明文をモード共通の表現に整理し、未使用CSSを削除しました。",
+      ],
+    },
+    {
+      version: "v0.7.2",
+      date: "2026-12-29",
+      items: [
+        "アレンジ度の説明文に「⚡ ズラし枠」の表現を追加しました。",
+      ],
+    },
+    {
+      version: "v0.7.1",
+      date: "2026-12-29",
+      items: [
+        "アレンジ度の説明文を「アレンジ度」ボタンのすぐ横へ移動しました。",
+      ],
+    },
+    {
+      version: "v0.7.0",
+      date: "2026-12-29",
+      items: [
+        "定型ベースとパーツ構成4項目を1つの「衣装モード」カードに統合しました。",
+        "差分行のボタンが2行に折り返される表示崩れを修正しました。",
+      ],
+    },
+    {
+      version: "v0.6.2",
+      date: "2026-12-29",
+      items: [
+        "公開対応（OGP・ファビコン・README整備・モバイル表示調整・reduced-motion対応）を実施しました。",
+      ],
+    },
+  ];
+
   let state = {
     mode: "archetype",
     arrangeLevel: "arrange",
@@ -120,6 +186,10 @@
   const elBtnConfirmOk = document.getElementById("btnConfirmOk");
   const elBtnConfirmCancel = document.getElementById("btnConfirmCancel");
   const elBtnConfirmClose = document.getElementById("btnConfirmClose");
+  const elBtnOpenChangelog = document.getElementById("btnOpenChangelog");
+  const elChangelogModal = document.getElementById("changelogModal");
+  const elBtnCloseChangelog = document.getElementById("btnCloseChangelog");
+  const elChangelogList = document.getElementById("changelogList");
   const elPresetCard = document.getElementById("presetCard");
   const elPresetCurrentLabel = document.getElementById("presetCurrentLabel");
   const elPresetDirtyBadge = document.getElementById("presetDirtyBadge");
@@ -179,11 +249,46 @@
     renderAll(false);
   }
 
+  function getSlotMode(key, map = omitted) {
+    return ENGINE.getSlotMode(map, key);
+  }
+
+  function isNoneAllowed(key) {
+    return ENGINE.NONE_ALLOWED_KEYS.has(key);
+  }
+
   function toggleOmit(key) {
-    omitted[key] = !omitted[key];
+    const cur = getSlotMode(key);
+    let next = "ai";
+    if (isNoneAllowed(key)) {
+      next = cur === "gacha" ? "ai" : cur === "ai" ? "none" : "gacha";
+    } else {
+      next = cur === "gacha" ? "ai" : "gacha";
+    }
+    if (next === "gacha") {
+      delete omitted[key];
+    } else {
+      omitted[key] = next;
+    }
+
+    // ヘッドウェアを「なし」に切り替えたとき、未ロック＆ガチャ中の小物が頭部用なら自動で引き直す
+    let animTargets = false;
+    if (
+      key === "headwear" &&
+      next === "none" &&
+      !locks.accessory &&
+      getSlotMode("accessory") === "gacha"
+    ) {
+      const curAcc = ENGINE.findById(DATA.accessories, state.accessory);
+      if (curAcc && curAcc.area === "head") {
+        state = ENGINE.rerollSingle(state, "accessory", omitted);
+        animTargets = ["accessory"];
+      }
+    }
+
     invalidateContactSheet();
     promptManuallyEdited = false;
-    renderAll(false);
+    renderAll(animTargets);
   }
 
   function setLocked(key, val) {
@@ -194,12 +299,24 @@
   function createOmitButton(key) {
     const btn = document.createElement("button");
     btn.type = "button";
-    const isOmit = Boolean(omitted[key]);
-    btn.className = "icon-btn omit-btn" + (isOmit ? " omit-on" : "");
-    btn.title = isOmit
-      ? "指定なし解除（プロンプトに出力する）"
-      : "指定しない（プロンプトから省略してAIに任せる）";
-    btn.textContent = isOmit ? "AI任せ中" : "おまかせ";
+    const mode = getSlotMode(key);
+    if (mode === "none") {
+      btn.className = "icon-btn omit-btn none-on";
+      btn.title = "クリックで「ガチャ（通常）」に戻す";
+      btn.textContent = "なし";
+    } else if (mode === "ai") {
+      btn.className = "icon-btn omit-btn omit-on";
+      btn.title = isNoneAllowed(key)
+        ? "クリックで「なし（生成しない）」に切り替え"
+        : "指定なし解除（プロンプトに出力する）";
+      btn.textContent = "AI任せ";
+    } else {
+      btn.className = "icon-btn omit-btn";
+      btn.title = isNoneAllowed(key)
+        ? "クリックで切り替え：ガチャ → AI任せ → なし"
+        : "指定しない（プロンプトから省略してAIに任せる）";
+      btn.textContent = "ガチャ";
+    }
     btn.addEventListener("click", () => toggleOmit(key));
     return btn;
   }
@@ -207,10 +324,11 @@
   function createLockButton(lockKey) {
     const btn = document.createElement("button");
     btn.type = "button";
+    const isOmit = getSlotMode(lockKey) !== "gacha";
     btn.className = "icon-btn" + (locks[lockKey] ? " locked-on" : "");
     btn.title = locks[lockKey] ? "ロック解除" : "この項目を固定（ロック）";
     btn.textContent = locks[lockKey] ? "🔒" : "🔓";
-    btn.disabled = Boolean(omitted[lockKey]);
+    btn.disabled = isOmit;
     btn.addEventListener("click", () => toggleLock(lockKey));
     return btn;
   }
@@ -221,7 +339,7 @@
     btn.className = "icon-btn";
     btn.title = "ここだけ引き直す";
     btn.textContent = "↻";
-    btn.disabled = slotKey !== "palette" && Boolean(omitted[slotKey]);
+    btn.disabled = slotKey !== "palette" && getSlotMode(slotKey) !== "gacha";
     btn.addEventListener("click", () => {
       state = ENGINE.rerollSingle(state, slotKey, omitted);
       invalidateContactSheet();
@@ -251,14 +369,17 @@
 
   function buildSlotCard({ key, title, list, wide = false, extraRender = null, className = "slot-card" }) {
     const card = document.createElement("div");
-    const isOmit = Boolean(omitted[key]);
+    const slotMode = getSlotMode(key);
+    const isOmit = slotMode !== "gacha";
+    const isNone = slotMode === "none";
     const isLocked = Boolean(locks[key]) && !isOmit;
     const isTwist = Array.isArray(state._twistSlots) && state._twistSlots.includes(key);
     card.className =
       className +
       (wide ? " wide" : "") +
       (isLocked ? " locked" : "") +
-      (isOmit ? " omitted" : "");
+      (isOmit ? " omitted" : "") +
+      (isNone ? " is-none" : "");
     card.dataset.slot = key;
 
     const top = document.createElement("div");
@@ -294,24 +415,21 @@
       }
       // ユーザーが手動で選んだら自動でロックして親切にする
       setLocked(key, true);
-      // ヘッドウェアを「なし」にしたとき、未ロック＆未省略の小物が頭部用なら自動で引き直す
-      let animTargets = false;
-      if (key === "headwear" && newVal === "none" && !locks.accessory && !omitted.accessory) {
-        const curAcc = ENGINE.findById(DATA.accessories, state.accessory);
-        if (curAcc && curAcc.area === "head") {
-          state = ENGINE.rerollSingle(state, "accessory", omitted);
-          animTargets = ["accessory"];
-        }
-      }
       promptManuallyEdited = false;
-      renderAll(animTargets);
+      renderAll(false);
     });
     card.appendChild(sel);
 
     if (isOmit) {
       const note = document.createElement("p");
-      note.className = "omit-note";
-      note.textContent = "プロンプトには出力されず、AIの判断に任せます。";
+      note.className = "omit-note" + (isNone ? " none-note" : "");
+      if (isNone) {
+        note.textContent = "生成しません（画像AIはネガティブに追加）。";
+      } else if (isNoneAllowed(key)) {
+        note.textContent = "種類はおまかせで、衣装に合うものを生成。";
+      } else {
+        note.textContent = "プロンプトに出力せず、AIの判断に任せます。";
+      }
       card.appendChild(note);
     }
 
@@ -938,6 +1056,19 @@
     if (typeof state.characterMemo !== "string") state.characterMemo = "";
     locks = item.locks ? structuredClone(item.locks) : {};
     omitted = item.omitted ? structuredClone(item.omitted) : {};
+    // 旧データの id: "none" を新「なし」モードへ自動変換（後方互換）
+    for (const [key, list] of [
+      ["outer", DATA.outers],
+      ["headwear", DATA.headwear],
+      ["accessory", DATA.accessories],
+    ]) {
+      if (state[key] === "none") {
+        state[key] = list[0].id;
+        if (getSlotMode(key) === "gacha") {
+          omitted[key] = "none";
+        }
+      }
+    }
     if (options.isPresetLoad) {
       activePresetName = item.title || "";
       savedBaseline = serializeConfigForDiff();
@@ -1002,7 +1133,7 @@
     const txtName = `${base}.txt`;
     const jsonContent = JSON.stringify(
       {
-        version: "0.7.4",
+        version: "0.8.1",
         exportedAt: new Date().toISOString(),
         presetName: item.presetName || "",
         title: item.title,
@@ -1649,6 +1780,57 @@
     }
   });
 
+  // 変更履歴モーダル
+  function openChangelogModal() {
+    if (!elChangelogModal || !elChangelogList) return;
+    elChangelogList.innerHTML = "";
+    for (const entry of CHANGELOG) {
+      const box = document.createElement("div");
+      box.className = "changelog-entry";
+
+      const head = document.createElement("div");
+      head.className = "changelog-head";
+      const ver = document.createElement("span");
+      ver.className = "changelog-version";
+      ver.textContent = entry.version;
+      const date = document.createElement("span");
+      date.className = "changelog-date";
+      date.textContent = entry.date;
+      head.appendChild(ver);
+      head.appendChild(date);
+
+      const ul = document.createElement("ul");
+      ul.className = "changelog-items";
+      for (const text of entry.items) {
+        const li = document.createElement("li");
+        li.textContent = text;
+        ul.appendChild(li);
+      }
+
+      box.appendChild(head);
+      box.appendChild(ul);
+      elChangelogList.appendChild(box);
+    }
+    elChangelogModal.classList.remove("hidden");
+  }
+
+  if (elBtnOpenChangelog && elChangelogModal) {
+    elBtnOpenChangelog.addEventListener("click", openChangelogModal);
+    elBtnCloseChangelog.addEventListener("click", () => {
+      elChangelogModal.classList.add("hidden");
+    });
+    elChangelogModal.addEventListener("click", (e) => {
+      if (e.target === elChangelogModal) elChangelogModal.classList.add("hidden");
+    });
+    document.addEventListener("keydown", (e) => {
+      if (elChangelogModal.classList.contains("hidden")) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        elChangelogModal.classList.add("hidden");
+      }
+    });
+  }
+
   // Spaceキーでガチャ（入力欄にフォーカス中は除く）
   document.addEventListener("keydown", (e) => {
     if (e.code === "Space") {
@@ -1656,6 +1838,7 @@
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON") return;
       if (!elSavedModal.classList.contains("hidden")) return;
       if (elConfirmModal && !elConfirmModal.classList.contains("hidden")) return;
+      if (elChangelogModal && !elChangelogModal.classList.contains("hidden")) return;
       e.preventDefault();
       rollAll();
     }

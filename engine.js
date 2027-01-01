@@ -5,6 +5,108 @@
 (function () {
   const DATA = window.COSTUME_DATA;
 
+  // 3モード（ガチャ / AI任せ / なし）を許可するアイテム系キー
+  const NONE_ALLOWED_KEYS = new Set([
+    "top",
+    "bottom",
+    "outer",
+    "footwear",
+    "decoration",
+    "headwear",
+    "accessory",
+  ]);
+
+  /**
+   * スロットの現在モードを返す（既存boolean互換）
+   * @returns {"gacha"|"ai"|"none"}
+   */
+  function getSlotMode(omitted, key) {
+    const val = omitted && omitted[key];
+    if (val === "none" && NONE_ALLOWED_KEYS.has(key)) return "none";
+    if (val === "ai" || val === true) return "ai";
+    return "gacha";
+  }
+
+  const AI_PLACEHOLDER_JA = {
+    top: "- トップス：衣装全体に合うデザインをAIにおまかせ（省略せず描くこと）",
+    bottom: "- ボトムス：衣装全体に合うデザインをAIにおまかせ（省略せず描くこと）",
+    outer: "- アウター：衣装全体に合うアウターをAIにおまかせ（羽織るアイテムを含めること）",
+    footwear: "- 靴：衣装全体に合うデザインをAIにおまかせ（省略せず描くこと）",
+    decoration: "- 装飾・ディテール：衣装全体に合う装飾をAIにおまかせ",
+    headwear: "- ヘッドウェア：衣装全体に合うものをAIにおまかせ（何かしら着用させること）",
+    accessory: "- 小物・アクセサリー：衣装全体に合うものをAIにおまかせ（1点以上取り入れること）",
+  };
+
+  const AI_PLACEHOLDER_EN = {
+    top: "- Top: choose a suitable top that matches the outfit (include a top)",
+    bottom: "- Bottom: choose a suitable bottom that matches the outfit (include bottoms)",
+    outer: "- Outer layer: choose a suitable outer layer that matches the outfit (include an outer layer)",
+    footwear: "- Footwear: choose suitable footwear that matches the outfit (include footwear)",
+    decoration: "- Decorative details: choose suitable details that match the outfit",
+    headwear: "- Headwear: choose suitable headwear that matches the outfit (include headwear)",
+    accessory: "- Accessories: choose suitable accessories that match the outfit (include at least one)",
+  };
+
+  const NONE_LABEL_JA = {
+    top: "- トップス：なし（上半身に別トップスを重ねない）",
+    bottom: "- ボトムス：なし（ボトムスを付けない）",
+    outer: "- アウター：なし（コートやジャケット等の羽織ものは着せない）",
+    footwear: "- 靴：なし（裸足・靴は描かない）",
+    decoration: "- 装飾・ディテール：なし（余計な装飾を足さないシンプル仕上げ）",
+    headwear: "- ヘッドウェア：なし（帽子や髪飾り等で頭を覆わない）",
+    accessory: "- 小物・アクセサリー：なし（装飾小物・バッグ等は持たせない）",
+  };
+
+  const NONE_LABEL_EN = {
+    top: "- Top: none",
+    bottom: "- Bottom: none",
+    outer: "- Outer layer: none (no coat, jacket, cape, or cardigan)",
+    footwear: "- Footwear: none (barefoot, no shoes)",
+    decoration: "- Decorative details: none (clean and minimal with no extra ornaments)",
+    headwear: "- Headwear: none (no hat or headwear)",
+    accessory: "- Accessories: none (no jewelry, bag, gloves, scarf, or glasses)",
+  };
+
+  const AI_IMG_TAG_JA = {
+    top: "衣装に合うトップス",
+    bottom: "衣装に合うボトムス",
+    outer: "衣装に合うアウター",
+    footwear: "衣装に合う靴",
+    decoration: "衣装に合う装飾ディテール",
+    headwear: "衣装に合うヘッドウェア",
+    accessory: "衣装に合う小物・アクセサリー",
+  };
+
+  const AI_IMG_TAG_EN = {
+    top: "matching top",
+    bottom: "matching bottoms",
+    outer: "matching outer layer",
+    footwear: "matching footwear",
+    decoration: "matching decorative details",
+    headwear: "matching headwear",
+    accessory: "matching accessories",
+  };
+
+  const NEGATIVE_NONE_JA = {
+    top: ["トップス", "シャツ", "ブラウス"],
+    bottom: ["ボトムス", "パンツ", "スカート"],
+    outer: ["コート", "ジャケット", "マント", "カーディガン"],
+    footwear: ["靴", "ブーツ", "スニーカー", "サンダル"],
+    decoration: ["過剰な装飾", "フリル", "レース", "刺繍"],
+    headwear: ["帽子", "ヘッドウェア"],
+    accessory: ["アクセサリー", "ジュエリー", "バッグ", "手袋", "マフラー", "眼鏡"],
+  };
+
+  const NEGATIVE_NONE_EN = {
+    top: ["shirt", "blouse", "top"],
+    bottom: ["pants", "skirt", "shorts"],
+    outer: ["coat", "jacket", "cape", "cardigan"],
+    footwear: ["shoes", "boots", "sneakers", "sandals", "footwear"],
+    decoration: ["heavy ornaments", "frills", "lace", "embroidery"],
+    headwear: ["hat", "headwear", "cap"],
+    accessory: ["accessories", "jewelry", "bag", "gloves", "scarf", "glasses"],
+  };
+
   function randomItem(arr) {
     if (!arr || arr.length === 0) return null;
     return arr[Math.floor(Math.random() * arr.length)];
@@ -116,7 +218,8 @@
    */
   function rollCostume(state, locks, options = {}) {
     const omitted = options.omitted || {};
-    const isSkip = (key) => Boolean(locks[key] || omitted[key]);
+    const modeOf = (key) => getSlotMode(omitted, key);
+    const isSkip = (key) => Boolean(locks[key] || modeOf(key) !== "gacha");
     const mode = state.mode; // "archetype" | "parts"
     const level = state.arrangeLevel; // "royal" | "arrange" | "chaos"
     const next = structuredClone(state);
@@ -222,9 +325,9 @@
       next.headwear = pickWeighted(DATA.headwear, anchorTags, level, twistSlots.has("headwear")).id;
     }
     if (!isSkip("accessory")) {
-      // ヘッドウェアが「なし」（かつ省略されていない）のときは、頭部・顔・耳まわり用の小物を抽選から除外する
+      // ヘッドウェアが「なし」モードのときは、頭部・顔・耳まわり用の小物を抽選から除外する
       const accessoryCandidates =
-        !omitted.headwear && next.headwear === "none"
+        modeOf("headwear") === "none"
           ? DATA.accessories.filter((a) => a.area !== "head")
           : DATA.accessories;
       next.accessory = pickWeighted(accessoryCandidates, anchorTags, level, twistSlots.has("accessory")).id;
@@ -418,8 +521,8 @@
         Array.isArray(outputOpts.contactSheetStates) && outputOpts.contactSheetStates.length > 0
           ? outputOpts.contactSheetStates
           : generateContactSheetStates(state, locks, omitted, 6);
-      const isShared = (key) => Boolean(locks[key]) && !omitted[key];
-      const isVaried = (key) => !locks[key] && !omitted[key];
+      const isShared = (key) => Boolean(locks[key]) && getSlotMode(omitted, key) === "gacha";
+      const isVaried = (key) => !locks[key] && getSlotMode(omitted, key) === "gacha";
 
       const formatItemSummaryJa = (s) => {
         const parts = [];
@@ -545,16 +648,30 @@
             }
           }
         } else {
-          if (isShared("top")) sharedItems.push(`- トップス：${top.label}`);
-          if (isShared("bottom")) sharedItems.push(`- ボトムス：${bottom.label}`);
-          if (isShared("outer")) sharedItems.push(`- アウター：${outer.label}`);
-          if (isShared("footwear")) sharedItems.push(`- 靴：${footwear.label}`);
+          for (const [k, lbl, obj] of [
+            ["top", "トップス", top],
+            ["bottom", "ボトムス", bottom],
+            ["outer", "アウター", outer],
+            ["footwear", "靴", footwear],
+          ]) {
+            const m = getSlotMode(omitted, k);
+            if (m === "ai") sharedItems.push(AI_PLACEHOLDER_JA[k]);
+            else if (m === "none") sharedItems.push(NONE_LABEL_JA[k]);
+            else if (isShared(k)) sharedItems.push(`- ${lbl}：${obj.label}`);
+          }
         }
         if (isShared("material")) sharedItems.push(`- メイン素材・質感：${material.label}`);
-        if (isShared("decoration")) sharedItems.push(`- 装飾・ディテール：${decoration.label}`);
+        for (const [k, lbl, obj] of [
+          ["decoration", "装飾・ディテール", decoration],
+          ["headwear", "ヘッドウェア", headwear],
+          ["accessory", "小物・アクセサリー", accessory],
+        ]) {
+          const m = getSlotMode(omitted, k);
+          if (m === "ai") sharedItems.push(AI_PLACEHOLDER_JA[k]);
+          else if (m === "none") sharedItems.push(NONE_LABEL_JA[k]);
+          else if (isShared(k)) sharedItems.push(`- ${lbl}：${obj.label}`);
+        }
         if (isShared("silhouette")) sharedItems.push(`- シルエット・丈感：${silhouette.label}`);
-        if (isShared("headwear")) sharedItems.push(`- ヘッドウェア：${headwear.label}`);
-        if (isShared("accessory")) sharedItems.push(`- 小物・アクセサリー：${accessory.label}`);
         if (isShared("baseColor")) sharedItems.push(`- ベース色（土台）：${baseColor.label}`);
         if (isShared("colorFamily")) sharedItems.push(`- キーカラー（主役の色）：${colorFamily.label}`);
         if (isShared("colorHarmony")) sharedItems.push(`- 配色ルール：${colorHarmony.label}`);
@@ -605,16 +722,30 @@
           }
         }
       } else {
-        if (isShared("top")) sharedItems.push(`- Top: ${top.en}`);
-        if (isShared("bottom")) sharedItems.push(`- Bottom: ${bottom.en}`);
-        if (isShared("outer")) sharedItems.push(`- Outer layer: ${outer.en}`);
-        if (isShared("footwear")) sharedItems.push(`- Footwear: ${footwear.en}`);
+        for (const [k, lbl, obj] of [
+          ["top", "Top", top],
+          ["bottom", "Bottom", bottom],
+          ["outer", "Outer layer", outer],
+          ["footwear", "Footwear", footwear],
+        ]) {
+          const m = getSlotMode(omitted, k);
+          if (m === "ai") sharedItems.push(AI_PLACEHOLDER_EN[k]);
+          else if (m === "none") sharedItems.push(NONE_LABEL_EN[k]);
+          else if (isShared(k)) sharedItems.push(`- ${lbl}: ${obj.en}`);
+        }
       }
       if (isShared("material")) sharedItems.push(`- Primary material: ${material.en}`);
-      if (isShared("decoration")) sharedItems.push(`- Decorative details: ${decoration.en}`);
+      for (const [k, lbl, obj] of [
+        ["decoration", "Decorative details", decoration],
+        ["headwear", "Headwear", headwear],
+        ["accessory", "Accessories", accessory],
+      ]) {
+        const m = getSlotMode(omitted, k);
+        if (m === "ai") sharedItems.push(AI_PLACEHOLDER_EN[k]);
+        else if (m === "none") sharedItems.push(NONE_LABEL_EN[k]);
+        else if (isShared(k)) sharedItems.push(`- ${lbl}: ${obj.en}`);
+      }
       if (isShared("silhouette")) sharedItems.push(`- Silhouette: ${silhouette.en}`);
-      if (isShared("headwear")) sharedItems.push(`- Headwear: ${headwear.en}`);
-      if (isShared("accessory")) sharedItems.push(`- Accessories: ${accessory.en}`);
       if (isShared("baseColor")) sharedItems.push(`- Base color (neutral foundation): ${baseColor.en}`);
       if (isShared("colorFamily")) sharedItems.push(`- Key color (main accent): ${colorFamily.en}`);
       if (isShared("colorHarmony")) sharedItems.push(`- Harmony style: ${colorHarmony.en}`);
@@ -680,24 +811,43 @@
 
       const structureItems = [];
       if (state.mode === "archetype") {
-        if (!omitted.archetype) {
+        if (getSlotMode(omitted, "archetype") === "gacha") {
           structureItems.push(`- ベース衣装（定型）：${arch.label}`);
           structureItems.push(`  - 守りたい核：${arch.coreNote}`);
-          if (!omitted.archetypeVariant) {
+          if (getSlotMode(omitted, "archetypeVariant") === "gacha") {
             structureItems.push(`  - アレンジ差分：${variant.label}`);
           }
         }
       } else {
-        if (!omitted.top) structureItems.push(`- トップス：${top.label}`);
-        if (!omitted.bottom) structureItems.push(`- ボトムス：${bottom.label}`);
-        if (!omitted.outer) structureItems.push(`- アウター：${outer.label}`);
-        if (!omitted.footwear) structureItems.push(`- 靴：${footwear.label}`);
+        for (const [k, lbl, obj] of [
+          ["top", "トップス", top],
+          ["bottom", "ボトムス", bottom],
+          ["outer", "アウター", outer],
+          ["footwear", "靴", footwear],
+        ]) {
+          const m = getSlotMode(omitted, k);
+          if (m === "ai") structureItems.push(AI_PLACEHOLDER_JA[k]);
+          else if (m === "none") structureItems.push(NONE_LABEL_JA[k]);
+          else structureItems.push(`- ${lbl}：${obj.label}`);
+        }
       }
-      if (!omitted.material) structureItems.push(`- メイン素材・質感：${material.label}`);
-      if (!omitted.decoration) structureItems.push(`- 装飾・ディテール：${decoration.label}`);
-      if (!omitted.silhouette) structureItems.push(`- シルエット・丈感：${silhouette.label}`);
-      if (!omitted.headwear) structureItems.push(`- ヘッドウェア：${headwear.label}`);
-      if (!omitted.accessory) structureItems.push(`- 小物・アクセサリー：${accessory.label}`);
+      if (getSlotMode(omitted, "material") === "gacha") structureItems.push(`- メイン素材・質感：${material.label}`);
+      {
+        const m = getSlotMode(omitted, "decoration");
+        if (m === "ai") structureItems.push(AI_PLACEHOLDER_JA.decoration);
+        else if (m === "none") structureItems.push(NONE_LABEL_JA.decoration);
+        else structureItems.push(`- 装飾・ディテール：${decoration.label}`);
+      }
+      if (getSlotMode(omitted, "silhouette") === "gacha") structureItems.push(`- シルエット・丈感：${silhouette.label}`);
+      for (const [k, lbl, obj] of [
+        ["headwear", "ヘッドウェア", headwear],
+        ["accessory", "小物・アクセサリー", accessory],
+      ]) {
+        const m = getSlotMode(omitted, k);
+        if (m === "ai") structureItems.push(AI_PLACEHOLDER_JA[k]);
+        else if (m === "none") structureItems.push(NONE_LABEL_JA[k]);
+        else structureItems.push(`- ${lbl}：${obj.label}`);
+      }
       pushSection(lines, "【衣装の構成】", structureItems);
 
       const colorItems = [];
@@ -779,24 +929,43 @@
 
     const structureItems = [];
     if (state.mode === "archetype") {
-      if (!omitted.archetype) {
+      if (getSlotMode(omitted, "archetype") === "gacha") {
         structureItems.push(`- Base archetype: ${arch.en}`);
         structureItems.push(`  - Core identity to keep: ${arch.coreNoteEn}`);
-        if (!omitted.archetypeVariant) {
+        if (getSlotMode(omitted, "archetypeVariant") === "gacha") {
           structureItems.push(`  - Variation twist: ${variant.en}`);
         }
       }
     } else {
-      if (!omitted.top) structureItems.push(`- Top: ${top.en}`);
-      if (!omitted.bottom) structureItems.push(`- Bottom: ${bottom.en}`);
-      if (!omitted.outer) structureItems.push(`- Outer layer: ${outer.en}`);
-      if (!omitted.footwear) structureItems.push(`- Footwear: ${footwear.en}`);
+      for (const [k, lbl, obj] of [
+        ["top", "Top", top],
+        ["bottom", "Bottom", bottom],
+        ["outer", "Outer layer", outer],
+        ["footwear", "Footwear", footwear],
+      ]) {
+        const m = getSlotMode(omitted, k);
+        if (m === "ai") structureItems.push(AI_PLACEHOLDER_EN[k]);
+        else if (m === "none") structureItems.push(NONE_LABEL_EN[k]);
+        else structureItems.push(`- ${lbl}: ${obj.en}`);
+      }
     }
-    if (!omitted.material) structureItems.push(`- Primary material: ${material.en}`);
-    if (!omitted.decoration) structureItems.push(`- Decorative details: ${decoration.en}`);
-    if (!omitted.silhouette) structureItems.push(`- Silhouette: ${silhouette.en}`);
-    if (!omitted.headwear) structureItems.push(`- Headwear: ${headwear.en}`);
-    if (!omitted.accessory) structureItems.push(`- Accessories: ${accessory.en}`);
+    if (getSlotMode(omitted, "material") === "gacha") structureItems.push(`- Primary material: ${material.en}`);
+    {
+      const m = getSlotMode(omitted, "decoration");
+      if (m === "ai") structureItems.push(AI_PLACEHOLDER_EN.decoration);
+      else if (m === "none") structureItems.push(NONE_LABEL_EN.decoration);
+      else structureItems.push(`- Decorative details: ${decoration.en}`);
+    }
+    if (getSlotMode(omitted, "silhouette") === "gacha") structureItems.push(`- Silhouette: ${silhouette.en}`);
+    for (const [k, lbl, obj] of [
+      ["headwear", "Headwear", headwear],
+      ["accessory", "Accessories", accessory],
+    ]) {
+      const m = getSlotMode(omitted, k);
+      if (m === "ai") structureItems.push(AI_PLACEHOLDER_EN[k]);
+      else if (m === "none") structureItems.push(NONE_LABEL_EN[k]);
+      else structureItems.push(`- ${lbl}: ${obj.en}`);
+    }
     pushSection(lines, "## Outfit Structure", structureItems);
 
     const colorItems = [];
@@ -861,7 +1030,19 @@
     const selectedMoods = (state.moods || []).map((id) => findById(DATA.moods, id));
 
     const pushStateTags = (tags, s, onlyCheck = null) => {
-      const allow = (key) => (!omitted[key] && (onlyCheck ? onlyCheck(key) : true));
+      const allow = (key) => (getSlotMode(omitted, key) === "gacha" && (onlyCheck ? onlyCheck(key) : true));
+      const pushItemTag = (key, list, val) => {
+        const m = getSlotMode(omitted, key);
+        if (m === "none") return;
+        if (m === "ai") {
+          if (!onlyCheck || onlyCheck(key)) {
+            tags.push(isJa ? AI_IMG_TAG_JA[key] : AI_IMG_TAG_EN[key]);
+          }
+          return;
+        }
+        if (onlyCheck && !onlyCheck(key)) return;
+        tags.push(pick(findById(list, val)));
+      };
       if (allow("genre")) tags.push(pick(findById(DATA.genres, s.genre)));
       if (s.mode === "archetype") {
         const a = findById(DATA.archetypes, s.archetype);
@@ -869,16 +1050,16 @@
         if (allow("archetype")) tags.push(pick(a));
         if (allow("archetypeVariant")) tags.push(isJa ? v.label : v.en);
       } else {
-        if (allow("top")) tags.push(pick(findById(DATA.tops, s.top)));
-        if (allow("bottom")) tags.push(pick(findById(DATA.bottoms, s.bottom)));
-        if (allow("outer") && s.outer !== "none") tags.push(pick(findById(DATA.outers, s.outer)));
-        if (allow("footwear")) tags.push(pick(findById(DATA.footwear, s.footwear)));
+        pushItemTag("top", DATA.tops, s.top);
+        pushItemTag("bottom", DATA.bottoms, s.bottom);
+        pushItemTag("outer", DATA.outers, s.outer);
+        pushItemTag("footwear", DATA.footwear, s.footwear);
       }
       if (allow("material")) tags.push(pick(findById(DATA.materials, s.material)));
-      if (allow("decoration")) tags.push(pick(findById(DATA.decorations, s.decoration)));
+      pushItemTag("decoration", DATA.decorations, s.decoration);
       if (allow("silhouette")) tags.push(pick(findById(DATA.silhouettes, s.silhouette)));
-      if (allow("headwear") && s.headwear !== "none") tags.push(pick(findById(DATA.headwear, s.headwear)));
-      if (allow("accessory") && s.accessory !== "none") tags.push(pick(findById(DATA.accessories, s.accessory)));
+      pushItemTag("headwear", DATA.headwear, s.headwear);
+      pushItemTag("accessory", DATA.accessories, s.accessory);
       if (allow("baseColor")) {
         tags.push(isJa ? `${findById(DATA.baseColors, s.baseColor || "white").label}ベース` : `${findById(DATA.baseColors, s.baseColor || "white").en} base color`);
       }
@@ -969,20 +1150,23 @@
       }
     }
 
-    if (!omitted.headwear && state.headwear === "none") {
-      items.push(...(isJa ? ["帽子", "ヘッドウェア"] : ["hat", "headwear", "cap"]));
-    }
-    if (!omitted.accessory && state.accessory === "none") {
-      items.push(...(isJa ? ["アクセサリー", "ジュエリー", "バッグ", "手袋", "マフラー", "眼鏡"] : ["accessories", "jewelry", "bag", "gloves", "scarf", "glasses"]));
-    }
-    if (state.mode === "parts" && !omitted.outer && state.outer === "none") {
-      items.push(...(isJa ? ["コート", "ジャケット", "マント", "カーディガン"] : ["coat", "jacket", "cape", "cardigan"]));
+    const negMap = isJa ? NEGATIVE_NONE_JA : NEGATIVE_NONE_EN;
+    const noneKeys =
+      state.mode === "parts"
+        ? ["top", "bottom", "outer", "footwear", "decoration", "headwear", "accessory"]
+        : ["decoration", "headwear", "accessory"];
+    for (const k of noneKeys) {
+      if (getSlotMode(omitted, k) === "none" && negMap[k]) {
+        items.push(...negMap[k]);
+      }
     }
 
     return items.join(", ");
   }
 
   window.COSTUME_ENGINE = {
+    NONE_ALLOWED_KEYS,
+    getSlotMode,
     findById,
     rollCostume,
     rerollSingle,

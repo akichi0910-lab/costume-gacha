@@ -996,7 +996,6 @@ window.COSTUME_DATA = {
 
   // パーツ構成モード用：アウター
   outers: [
-    { id: "none", label: "アウターなし（すっきり）", en: "no outer layer", tags: ["casual", "sporty", "cute", "modern"] },
     { id: "trench_coat", label: "ロングトレンチコート", en: "long trench coat", tags: ["classic", "cool", "modern", "formal", "retro"] },
     { id: "cropped_jacket", label: "ショート丈ライダース / ジャケット", en: "cropped biker jacket", tags: ["cool", "street", "modern", "cyber", "dark"] },
     { id: "cape_cloak", label: "ショートケープ / マント", en: "short shoulder cape", tags: ["fantasy", "gothic", "classic", "elegant", "military"] },
@@ -1218,7 +1217,6 @@ window.COSTUME_DATA = {
 
   // 共通：ヘッドウェア
   headwear: [
-    { id: "none", label: "帽子なし（髪型を活かす）", en: "no headwear (highlighting hairstyle)", tags: ["modern", "casual", "cool", "school"] },
     { id: "beret", label: "ベレー帽", en: "beret hat", tags: ["cute", "retro", "school", "classic", "military"] },
     { id: "peaked_cap", label: "軍帽・制帽（ピークドキャップ）", en: "peaked military cap", tags: ["military", "cool", "formal", "dark"] },
     { id: "headdress", label: "レースのヘッドドレス / ブリム", en: "frilled lace headdress", tags: ["gothic", "cute", "classic"] },
@@ -1264,7 +1262,6 @@ window.COSTUME_DATA = {
 
   // 共通：小物・アクセサリー（area: "head" は頭部・顔・耳まわり用）
   accessories: [
-    { id: "none", label: "小物なし（すっきり）", en: "no accessories (clean minimal look)", tags: ["modern", "casual", "cool", "school", "sporty"] },
     { id: "choker", label: "チョーカー / 首飾り", en: "decorative choker", tags: ["gothic", "cute", "cool", "dark", "modern"] },
     { id: "gloves_long", label: "ロンググローブ / アームカバー", en: "long gloves or detached arm sleeves", tags: ["elegant", "formal", "cyber", "pop", "gothic"] },
     { id: "gloves_fingerless", label: "フィンガーレスグローブ", en: "fingerless tactical gloves", tags: ["cool", "street", "cyber", "sporty", "dark"] },
